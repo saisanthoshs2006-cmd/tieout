@@ -65,6 +65,10 @@ What this is **not**: TieOut does not use the hosted IRYS platform or a Long-Con
 - Very large source sets can freeze the page for several seconds.
 - Calculated figures (sums, ratios) show as Not found.
 
+## Known dependency warning
+
+`npm audit` reports a high-severity memory-exhaustion advisory in `zod` 3, which `@iqidis/blackboard-mcp` requires, with no fix available when this was written (30 December 2026). The web app does not include it. In the CLI, `--blackboard` starts that server locally and feeds it only your own run; leave the flag off to avoid starting it.
+
 ## Similar projects
 
 Claim and number checking is not new. See [factfence](https://github.com/techdevfun/factfence), [hallucination-detector](https://github.com/jinu-kim-ai/hallucination-detector) and [anti-hallucination](https://github.com/Jegoba90/anti-hallucination). TieOut's focus is a private browser workflow for your own PDF and DOCX files, altered-quote detection and Indian number units.
