@@ -15,7 +15,7 @@ describe('command line', () => {
     const r = run(draft, '-s', source, '-o', 'r.md');
     expect(r.status).toBe(1);
     expect(r.stdout).toContain('1 not found');
-    expect(readFileSync(join(dir, 'r.md'), 'utf8')).toContain('# TieOut report');
+    expect(readFileSync(join(dir, 'r.md'), 'utf8')).toContain('# TieOut verification report');
   });
   it('exits 2 with a plain message for a missing file or bad option', () => {
     expect(run(draft, '-s', 'nope.txt')).toMatchObject({ status: 2 });

@@ -2,9 +2,10 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { parseArgs } from 'node:util';
-import { DocumentError, loadDocument } from '../core/documents.js';
-import { LABEL, toMarkdown } from '../core/export.js';
+import { DocumentError, loadDocument, uniqueName } from '../core/documents.js';
+import { coverageLine, LABEL, toMarkdown } from '../core/export.js';
 import { verify } from '../core/verify.js';
+import type { SourceDoc } from '../core/types.js';
 
 const HELP = `Usage: tieout <draft.md> --source <file> [--source <file>...] [options]
 
@@ -36,8 +37,8 @@ async function main(): Promise<number> {
   if (positionals.length !== 1 || !values.source?.length) { console.error(HELP); return 2; }
 
   const draft = await readFile(positionals[0]!, 'utf8');
-  const sources = [];
-  for (const path of values.source) sources.push(await loadDocument(basename(path), new Uint8Array(await readFile(path)), pdf));
+  const sources: SourceDoc[] = [];
+  for (const path of values.source) sources.push(await loadDocument(uniqueName(basename(path), new Set(sources.map((d) => d.name))), new Uint8Array(await readFile(path)), pdf));
   const report = verify(draft, sources);
 
   if (values.json) console.log(JSON.stringify(report, null, 2));
@@ -47,9 +48,10 @@ async function main(): Promise<number> {
       console.log(`${LABEL[f.status].padEnd(9)}  ${f.claim.text}${where}\n           ${f.reason}`);
     }
     console.log(`\n${report.counts.match} found, ${report.counts.check} to check, ${report.counts.missing} not found.`);
+    console.log(coverageLine(report));
     if (!report.findings.length) console.log('No quotes (4+ words) or figures were detected in the draft.');
   }
-  if (values.out) await writeFile(values.out, toMarkdown(report));
+  if (values.out) await writeFile(values.out, toMarkdown(report, {}, { draft: basename(positionals[0]!), sources: sources.map((d) => d.name) }));
   if (values.blackboard) {
     const { publishToBlackboard } = await import('./blackboard.js');
     const bb = await publishToBlackboard(report, sources, process.cwd());

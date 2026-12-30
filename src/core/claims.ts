@@ -2,7 +2,9 @@ import { extractNumbers } from './numbers.js';
 import { splitSentences, words } from './text.js';
 import type { Claim } from './types.js';
 
-const QUOTE = /"([^"\n]+)"|“([^”\n]+)”/g;
+// Double quotes may wrap onto the next line but not across a blank line.
+// Single quotes must hug the words, so apostrophes ("the traders' app") are not quotes.
+const QUOTE = /"((?:[^"\n]|\n(?!\s*\n))+)"|“((?:[^”\n]|\n(?!\s*\n))+)”|(?<![\p{L}\p{N}])['‘](?=\S)((?:[^\n]){3,400}?)(?<=\S)['’](?![\p{L}\p{N}])/gu;
 
 /** A quote needs at least this many words; shorter ones are usually names or terms. */
 export const MIN_QUOTE_WORDS = 4;
@@ -16,7 +18,7 @@ export function extractClaims(draft: string): Claim[] {
   const quoted: [number, number][] = [];
 
   for (const m of draft.matchAll(QUOTE)) {
-    const body = m[1] ?? m[2]!;
+    const body = m[1] ?? m[2] ?? m[3]!;
     if (words(body).length < MIN_QUOTE_WORDS) continue;
     const start = m.index;
     const end = start + m[0].length;

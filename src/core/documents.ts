@@ -32,6 +32,14 @@ function build(name: string, blocks: { text: string; page?: number }[]): SourceD
   return { name, passages };
 }
 
+/** Two files can share a name; keep both rather than letting one replace the other. */
+export function uniqueName(name: string, taken: Set<string>): string {
+  const dot = name.lastIndexOf('.');
+  let out = name;
+  for (let n = 2; taken.has(out); n++) out = `${name.slice(0, dot)} (${n})${name.slice(dot)}`;
+  return out;
+}
+
 export function fromText(name: string, text: string): SourceDoc {
   return build(name, text.split(/\r?\n\s*\r?\n/).map((t) => ({ text: t })));
 }

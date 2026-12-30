@@ -18,13 +18,16 @@ Students, researchers, analysts, and legal or policy teams who write from source
 
 | Result | Meaning |
 | --- | --- |
-| **Found** | The exact wording, or the figure near related wording, is in a source |
+| **Found** | The wording or figure is in a source, with no difference detected |
 | **Check** | Something close exists: a changed quote, an omission, a rounded figure, a different unit or a different subject |
 | **Not found** | Nothing matching is in the files you supplied |
 
 - Reads PDF (with page numbers), DOCX, Markdown and text.
 - Treats `₹30 lakh crore`, `Rs 30,00,000 crore` and `INR 30 trillion` as the same amount.
 - Calls out changes to words such as *not*, *only*, *may* and *never*.
+- Compares each figure's subject, period, unit, sign and direction, not just the number.
+- Reads numbers written in words, and both ends of a range.
+- Lists the sentences it did **not** examine.
 - Lets you mark each claim Confirmed or Needs fix, then export a report.
 
 **"Found" does not mean true.** It means the text is in your source.
@@ -61,9 +64,10 @@ What this is **not**: TieOut does not use the hosted IRYS platform or a Long-Con
 
 ## Limits
 
-- Only quotes of 4 or more words and figures written in digits are checked. A false sentence with neither is not examined.
-- Figure matching compares shared words, so it can miss a swapped subject or ask you to check a correct paraphrase.
-- English-oriented. Scanned PDFs need OCR first. PDF passages are whole pages, and tables may extract out of order.
+- Only quotes of 4 or more words and figures are checked. A sentence with neither is listed as not examined.
+- Subject, period, unit and direction are compared with word lists, not understanding. **It can still say Found when roles are swapped** ("Asha paid Ravi" and "Ravi paid Asha"), or when a subject is written in lower case and is not in the list of common opposites.
+- It can also ask you to check a sentence that is correct but worded differently.
+- Written for English. Scanned PDFs need OCR first. PDF locations are page numbers, and tables may extract out of order.
 - Very large source sets can freeze the page for several seconds.
 - Calculated figures (sums, ratios) show as Not found.
 
@@ -73,7 +77,7 @@ What this is **not**: TieOut does not use the hosted IRYS platform or a Long-Con
 
 ## Similar projects
 
-Claim and number checking is not new. See [factfence](https://github.com/techdevfun/factfence), [hallucination-detector](https://github.com/jinu-kim-ai/hallucination-detector) and [anti-hallucination](https://github.com/Jegoba90/anti-hallucination). TieOut's focus is a private browser workflow for your own PDF and DOCX files, altered-quote detection and Indian number units.
+Checking quotes and figures against sources with fixed rules is not new. See [Footnote](https://github.com/adwitiyashukla/footnote), [Verbatimeter](https://pypi.org/project/verbatimeter/), [citefact](https://pypi.org/project/citefact/) and [Source Checker](https://apify.com/plainsieve/source-checker). We have not compared their accuracy with TieOut's. TieOut's focus is a free browser workflow where your PDF and DOCX files stay on your device, with page-level evidence, a list of what was not examined, and Indian number units.
 
 ## Development
 

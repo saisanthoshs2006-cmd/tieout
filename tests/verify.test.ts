@@ -60,7 +60,7 @@ describe('report', () => {
   it('counts results and states the limits in the export', () => {
     const report = verify('The survey covered 2,097 MSMEs. Sales rose 47%.', [source]);
     expect(report.counts).toEqual({ match: 1, check: 0, missing: 1 });
-    expect(toMarkdown(report, { c2: 'fix' })).toMatch(/does not mean the claim is true[\s\S]*Needs fix/);
+    expect(toMarkdown(report, { c2: 'fix' })).toMatch(/does not mean the claim is true[\s\S]*Needs fix/i);
   });
   it('escapes pipes so claims cannot break the table', () => {
     expect(toMarkdown(verify('"one two | three four five"', [source]))).toContain('\\|');

@@ -1,31 +1,45 @@
 import { extractClaims } from './claims.js';
+import { clauses, conflicts, facets, lowercaseWords, type Facets } from './context.js';
 import { extractNumbers } from './numbers.js';
 import { keywords, splitSentences, words } from './text.js';
-import type { Claim, Finding, NumberValue, Passage, Report, SourceDoc, Status } from './types.js';
+import type { Claim, Coverage, Finding, NumberValue, Passage, Report, SourceDoc, Status } from './types.js';
+
+interface Figure {
+  n: NumberValue;
+  keys: Set<string>;
+  sentence: string;
+  context: { clause: Facets; whole: Facets };
+}
 
 interface Indexed {
   passage: Passage;
   words: string[];
   joined: string;
-  /** Figures with the keywords of the sentence that holds them. */
-  numbers: { n: NumberValue; keys: Set<string> }[];
+  numbers: Figure[];
 }
 
-function index(sources: SourceDoc[]): Indexed[] {
+/** Each figure in a sentence, with what the words around it say. */
+function figures(sentence: string, lower: Set<string>): Figure[] {
+  const numbers = extractNumbers(sentence);
+  if (!numbers.length) return [];
+  const keys = keywords(sentence);
+  const whole = facets(sentence, lower);
+  const near = clauses(sentence, numbers);
+  return numbers.map((n, i) => ({ n, keys, sentence: sentence.trim(), context: { clause: facets(near[i]!.trim(), lower), whole } }));
+}
+
+function index(sources: SourceDoc[], lower: Set<string>): Indexed[] {
   return sources.flatMap((d) =>
     d.passages.map((passage) => {
       const w = words(passage.text);
-      const numbers = splitSentences(passage.text).flatMap((s) => {
-        const keys = keywords(s.text);
-        return extractNumbers(s.text).map((n) => ({ n, keys }));
-      });
+      const numbers = splitSentences(passage.text).flatMap((s) => figures(s.text, lower));
       return { passage, words: w, joined: ` ${w.join(' ')} `, numbers };
     }),
   );
 }
 
 /** Words that flip or bound a meaning; losing or adding one is called out by name. */
-const CRITICAL = new Set(['not', 'no', 'never', 'only', 'may', 'might', 'could', 'some', 'all', 'without', 'except', 'unless', "don't", "doesn't", "isn't", "aren't", "won't", "cannot", "can't"]);
+const CRITICAL = new Set(['must', 'shall', 'should', 'can', 'will', 'would', 'before', 'after', 'increase', 'increased', 'decrease', 'decreased', 'rose', 'fell', 'rise', 'fall', 'more', 'less', 'above', 'below', 'up', 'down', 'always', 'any', 'none', 'neither', 'nor', 'most', 'few', 'many', 'least', 'not', 'no', 'never', 'only', 'may', 'might', 'could', 'some', 'all', 'without', 'except', 'unless', "don't", "doesn't", "isn't", "aren't", "won't", "cannot", "can't"]);
 
 /** Longest common subsequence, returning the matched index pairs. */
 function lcs(a: string[], b: string[]): [number, number][] {
@@ -42,6 +56,22 @@ function lcs(a: string[], b: string[]): [number, number][] {
   return pairs;
 }
 
+const NEGATIONS = new Set(['not', 'no', 'never', 'cannot', "don't", "doesn't", "didn't", "isn't", "aren't", "wasn't", "won't", "can't", "shouldn't", "mustn't"]);
+
+/** A quote can be word for word and still drop the "not" that came just before it. */
+function cutNegation(claim: Claim, item: Indexed): string | undefined {
+  const quote = words(claim.text);
+  for (const sentence of splitSentences(item.passage.text)) {
+    const w = words(sentence.text);
+    const at = w.findIndex((_, i) => quote.every((q, j) => w[i + j] === q));
+    if (at < 0) continue;
+    const before = w.slice(Math.max(0, at - 4), at).filter((x) => NEGATIONS.has(x));
+    const said = new Set(words(claim.sentence));
+    if (before.length && !before.some((x) => said.has(x))) return before[0];
+  }
+  return undefined;
+}
+
 function verifyQuote(claim: Claim, idx: Indexed[]): Finding {
   // "..." marks an omission: each fragment must appear, in order, in one passage.
   const fragments = claim.text.split(/\.{3}|…|\[\.\.\.\]/).map(words).filter((f) => f.length);
@@ -54,6 +84,8 @@ function verifyQuote(claim: Claim, idx: Indexed[]): Finding {
       return true;
     });
     if (ok) {
+      const lost = fragments.length === 1 ? cutNegation(claim, item) : undefined;
+      if (lost) return { claim, status: 'check', reason: `The words are in the source, but "${lost}" comes just before them there and is missing from your sentence.`, passage: item.passage };
       return fragments.length > 1
         ? { claim, status: 'check', reason: 'All parts found, but words are omitted. Read the passage to confirm the meaning is unchanged.', passage: item.passage }
         : { claim, status: 'match', reason: 'Exact wording found (ignoring case and punctuation).', passage: item.passage };
@@ -106,7 +138,7 @@ function verifyQuote(claim: Claim, idx: Indexed[]): Finding {
   return { claim, status: 'missing', reason: 'No similar wording found in the supplied sources.' };
 }
 
-const sameUnit = (a: NumberValue, b: NumberValue) => a.kind === b.kind && (a.kind !== 'money' || a.currency === b.currency);
+const sameUnit = (a: NumberValue, b: NumberValue) => a.kind === b.kind && a.currency === b.currency && (a.unit === b.unit || !a.unit || !b.unit);
 
 function overlap(a: Set<string>, b: Set<string>): number {
   let n = 0;
@@ -114,52 +146,95 @@ function overlap(a: Set<string>, b: Set<string>): number {
   return n;
 }
 
-function verifyNumber(claim: Claim, idx: Indexed[]): Finding {
+const close = (a: number, b: number) => Math.abs(a - b) <= Math.max(1e-9, Math.abs(a) * 1e-9);
+
+function unitProblem(a: NumberValue, b: NumberValue): string | undefined {
+  if (a.currency !== b.currency && a.kind === 'money' && b.kind === 'money') return `the currency differs (${a.currency} and ${b.currency})`;
+  if (a.kind !== b.kind) return 'one is money and the other is not';
+  if (a.unit === 'pp' || b.unit === 'pp') return a.unit === b.unit ? undefined : 'percent and percentage points are different measures';
+  if (a.unit && b.unit && a.unit !== b.unit) return `the unit differs (${a.unit} and ${b.unit})`;
+  return undefined;
+}
+
+function verifyNumber(claim: Claim, figure: Figure, idx: Indexed[]): Finding {
   const n = claim.number!;
-  const context = keywords(claim.sentence);
-  type Hit = { item: Indexed; other: NumberValue; score: number; rank: number };
+  const context = figure.keys;
+  type Hit = { item: Indexed; other: Figure; score: number; rank: number; problems: string[] };
   let best: Hit | undefined;
   /** The source sentence that reads most like this one but carries a different figure. */
   let rival: Hit | undefined;
 
   for (const item of idx) {
-    for (const { n: other, keys } of item.numbers) {
-      const score = overlap(context, keys);
-      const equal = Math.abs(n.value - other.value) <= Math.max(1e-9, Math.abs(n.value) * 1e-9);
+    for (const other of item.numbers) {
+      const o = other.n;
+      const score = overlap(context, other.keys);
+      const equal = close(n.value, o.value);
       // Rounding: the source is more precise and falls inside the draft figure's last digit.
-      const rounded = !equal && other.tolerance < n.tolerance && Math.abs(n.value - other.value) <= n.tolerance;
-      if (!equal && !rounded) {
-        if (sameUnit(n, other) && score >= 2 && (!rival || score > rival.score)) rival = { item, other, score, rank: 0 };
+      const rounded = !equal && o.tolerance < n.tolerance && Math.abs(n.value - o.value) <= n.tolerance;
+      const signOnly = !equal && close(n.value, -o.value);
+      // A count may be an amount whose currency was left out, but a percent is never either.
+      const comparable = (n.kind === 'percent') === (o.kind === 'percent');
+      if (!(equal || rounded || signOnly) || !comparable) {
+        const likeness = score + (conflicts(figure.context, other.context).length ? 0 : 2);
+        if (comparable && n.kind === o.kind && score >= 2 && (!rival || likeness > rival.rank)) rival = { item, other, score, rank: likeness, problems: [] };
         continue;
       }
-      const unit = sameUnit(n, other);
-      // A count may be a currency amount whose symbol was left out, but a percent never is.
-      if (!unit && (n.kind === 'percent' || other.kind === 'percent' || (n.kind === 'money' && other.kind === 'money'))) continue;
-      const rank = (equal ? 3 : 2) + (unit ? 1 : 0) + Math.min(score, 8) * 0.5;
-      if (!best || rank > best.rank) best = { item, other, score, rank };
+      const problems = conflicts(figure.context, other.context);
+      const unit = unitProblem(n, o);
+      if (unit) problems.unshift(`Same number as "${o.raw}", but ${unit}.`);
+      if (signOnly) problems.unshift(`The sign differs: the source says "${o.raw}".`);
+      else if (rounded) problems.push(`Looks rounded from "${o.raw}". Confirm the rounding is fair.`);
+      if (n.range || o.range) {
+        const same = n.range && o.range && close(n.range[0], o.range[0]) && close(n.range[1], o.range[1]);
+        if (!same) problems.unshift(o.range ? 'The source gives a different range, or a range where you give one figure.' : 'The source gives a single figure, not this range.');
+      }
+      const rank = (equal ? 3 : 2) + (sameUnit(n, o) ? 1 : 0) + Math.min(score, 8) * 0.5 - problems.length * 1.5;
+      if (!best || rank > best.rank) best = { item, other, score, rank, problems };
     }
   }
 
-  const hint = rival && rival.score > (best?.score ?? 0) ? ` A closer source sentence says "${rival.other.raw}".` : '';
+  // Offer the rival only when it fits the sentence better than the figure that was matched.
+  const better = rival && (!best || (best.problems.length > 0 && rival.score >= best.score) || rival.score > best.score) ? rival : undefined;
+  const hint = better ? ` A closer source sentence says "${better.other.n.raw}".` : '';
   if (!best) {
     const reason = `This figure does not appear in the supplied sources. It may be calculated, converted or invented.${hint}`;
-    return { claim, status: 'missing', reason, passage: rival?.item.passage, closest: rival?.other.raw };
+    return { claim, status: 'missing', reason, passage: better?.item.passage, evidence: better?.other.sentence, closest: better?.other.n.raw };
   }
 
-  const { item, other, score } = best;
-  const base = { claim, passage: item.passage, closest: other.raw };
-  const check = (reason: string): Finding => ({ ...base, status: 'check', reason: reason + hint, ...(hint ? { passage: rival!.item.passage } : {}) });
-  if (!sameUnit(n, other)) return check(`Same value found as "${other.raw}", but the unit differs.`);
-  if (Math.abs(n.value - other.value) > Math.abs(n.value) * 1e-9) return check(`Looks rounded from "${other.raw}". Confirm the rounding is fair.`);
+  const { item, other, score, problems } = best;
   const needed = Math.min(2, Math.max(1, context.size - 1));
-  if (score < needed || hint) return check('The figure exists, but the surrounding words differ. It may describe something else.');
-  return { ...base, status: 'match', reason: `Figure found near related wording (${score} shared terms).` };
+  if (score < needed || (better && !problems.length)) problems.push('The surrounding words differ. It may describe something else.');
+  const shown = better ? { passage: better.item.passage, evidence: better.other.sentence, closest: better.other.n.raw } : { passage: item.passage, evidence: other.sentence, closest: other.n.raw };
+  if (problems.length) return { claim, status: 'check', reason: problems.slice(0, 3).join(' ') + hint, ...shown };
+  return { claim, status: 'match', reason: `Same figure, with no difference detected in unit, subject or period (${score} shared terms).`, ...shown };
+}
+
+/** Say which parts of the draft were never looked at. */
+function coverage(draft: string, claims: Claim[]): Coverage {
+  const all = splitSentences(draft).filter((s) => !/^\s*#/.test(s.text) && words(s.text).length);
+  const unexamined = all
+    .filter((s) => !claims.some((c) => c.start < s.start + s.text.length && c.end > s.start))
+    .map((s) => s.text.trim());
+  return { sentences: all.length, examined: all.length - unexamined.length, unexamined };
 }
 
 export function verify(draft: string, sources: SourceDoc[]): Report {
-  const idx = index(sources);
-  const findings = extractClaims(draft).map((c) => (c.type === 'quote' ? verifyQuote(c, idx) : verifyNumber(c, idx)));
+  const lower = lowercaseWords([draft, ...sources.flatMap((d) => d.passages.map((p) => p.text))]);
+  const idx = index(sources, lower);
+  const claims = extractClaims(draft);
+  const sentences = splitSentences(draft);
+  const cache = new Map<number, Figure[]>();
+  const draftFigure = (claim: Claim): Figure => {
+    const s = [...sentences].reverse().find((x) => x.start <= claim.start)!;
+    let list = cache.get(s.start);
+    if (!list) cache.set(s.start, (list = figures(s.text, lower)));
+    const found = list.find((f) => s.start + f.n.start === claim.start);
+    if (found) return found;
+    const whole = facets(claim.sentence, lower);
+    return { n: claim.number!, keys: keywords(claim.sentence), sentence: claim.sentence, context: { clause: whole, whole } };
+  };
+  const findings = claims.map((c) => (c.type === 'quote' ? verifyQuote(c, idx) : verifyNumber(c, draftFigure(c), idx)));
   const counts: Record<Status, number> = { match: 0, check: 0, missing: 0 };
   for (const f of findings) counts[f.status]++;
-  return { findings, counts };
+  return { findings, counts, coverage: coverage(draft, claims) };
 }

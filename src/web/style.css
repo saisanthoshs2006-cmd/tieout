@@ -39,5 +39,7 @@ ol#findings li.selected { border-color:var(--accent); }
 .why { margin:4px 0; font-size:13px; color:var(--muted); }
 .review { display:flex; gap:6px; } .review button { font-size:12px; padding:2px 10px; }
 .review button[aria-pressed="true"] { background:var(--accent); color:var(--card); }
+#coverage { font-weight:600; margin:10px 0 4px; }
+#unexamined { margin-bottom:12px; } #unexamined summary { cursor:pointer; } #unexamined ul { max-height:200px; overflow:auto; overflow-wrap:anywhere; }
 #passage strong { background:var(--check); color:inherit; }
 @media (max-width: 900px) { .inputs, .columns { grid-template-columns:1fr; } .badge { margin-left:0; } }

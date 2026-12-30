@@ -38,7 +38,9 @@
     </div>
     <section id="results" hidden>
       <div id="summary" role="group" aria-label="Filter results"></div>
-      <p class="caveat">"Found" means the wording or figure is in a source. It does not mean the claim is true. Claims written without a quote or figure are not checked.</p>
+      <p id="coverage"></p>
+      <p class="caveat"><strong>Found</strong>: in a source, with no difference detected. <strong>Check</strong>: close, but something differs, so read it. <strong>Not found</strong>: not in your sources. None of these says whether a claim is true.</p>
+      <details id="unexamined"><summary id="unexamined-count"></summary><ul id="unexamined-list"></ul></details>
       <div class="columns">
         <div class="card"><h2>Draft</h2><div id="marked"></div></div>
         <div class="card"><h2>Claims</h2><ol id="findings"></ol></div>

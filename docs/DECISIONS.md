@@ -14,3 +14,7 @@
 ## A bug the example caught
 
 The first version scored context over a whole paragraph. It marked "18% reported late payments" as Found because the paragraph mentioned late payments (31%) and, separately, 18% of traders closing. Context is now scored per sentence, the closer figure is reported, and `tests/verify.test.ts` covers it.
+
+## Why doubtful matches go to Check
+
+An earlier version said Found when the number matched and the words overlapped. A test set showed it passing the wrong city, year, unit and direction. Any detected difference now gives Check. This raises some false alarms, which cost a reader seconds; a false Found costs their trust.

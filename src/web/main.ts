@@ -1,6 +1,6 @@
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import { DocumentError, fromText, loadDocument, MAX_FILE_BYTES } from '../core/documents.js';
-import { LABEL, toMarkdown, type Decision } from '../core/export.js';
+import { DocumentError, fromText, loadDocument, MAX_FILE_BYTES, uniqueName } from '../core/documents.js';
+import { coverageLine, LABEL, toMarkdown, type Decision } from '../core/export.js';
 import { verify } from '../core/verify.js';
 import type { Finding, Report, SourceDoc, Status } from '../core/types.js';
 import exampleDraft from '../../examples/draft.md?raw';
@@ -59,7 +59,8 @@ async function addFiles(files: Iterable<File>) {
     say(`Reading ${file.name}…`);
     try {
       if (file.size > MAX_FILE_BYTES) throw new DocumentError(`${file.name}: larger than 20 MB.`);
-      sources.set(file.name, await loadDocument(file.name, new Uint8Array(await file.arrayBuffer()), pdf));
+      const name = uniqueName(file.name, new Set(sources.keys()));
+      sources.set(name, await loadDocument(name, new Uint8Array(await file.arrayBuffer()), pdf));
     } catch (e) {
       if (!(e instanceof DocumentError)) console.error(e);
       errors.push(e instanceof DocumentError ? e.message : `${file.name}: could not be read.`);
@@ -79,12 +80,8 @@ function check() {
   report = verify(checkedText, [...sources.values()]);
   decisions = {};
   filter = selected = undefined;
-  if (!report.findings.length) {
-    $('results').hidden = true;
-    return say('No figures or quotes of 4 or more words were found in the draft.', true);
-  }
   $('results').hidden = false;
-  say(`Checked ${report.findings.length} claims.`);
+  say(report.findings.length ? `Checked ${report.findings.length} claims.` : 'Nothing to check: no figures or quotes of 4 or more words were found.', !report.findings.length);
   draw();
 }
 
@@ -100,8 +97,9 @@ function drawPassage(f: Finding | undefined) {
   if (!f.passage) return box.replaceChildren('No matching passage. Verify this claim yourself or add the source it came from.');
   const text = f.passage.text;
   // Highlight the matched wording when it can be located verbatim.
-  const needle = f.closest ?? f.claim.text;
-  const at = text.toLowerCase().indexOf(needle.toLowerCase());
+  const lower = text.toLowerCase();
+  const needle = [f.evidence, f.closest, f.claim.text].find((n) => n && n.length > 3 && lower.includes(n.toLowerCase())) ?? f.evidence ?? '';
+  const at = needle ? lower.indexOf(needle.toLowerCase()) : -1;
   const mark = el('strong', {}, text.slice(at, at + needle.length));
   box.replaceChildren(
     el('small', {}, `${f.passage.doc}, ${f.passage.locator}\n\n`),
@@ -122,6 +120,11 @@ function draw() {
         onclick: () => { filter = filter === s ? undefined : s; draw(); },
       })),
   );
+
+  $('coverage').textContent = coverageLine(report);
+  $('unexamined').hidden = !report.coverage.unexamined.length;
+  $('unexamined-count').textContent = `Show what was not examined (${report.coverage.unexamined.length})`;
+  $('unexamined-list').replaceChildren(...report.coverage.unexamined.map((s) => el('li', {}, s)));
 
   const parts: (Node | string)[] = [];
   let pos = 0;
@@ -199,5 +202,5 @@ for (const type of ['dragover', 'dragleave', 'drop'] as const) {
     if (type === 'drop') void addFiles([...(e as DragEvent).dataTransfer!.files]);
   });
 }
-$('export-md').onclick = () => report && download('tieout-report.md', 'text/markdown', toMarkdown(report, decisions));
+$('export-md').onclick = () => report && download('tieout-report.md', 'text/markdown', toMarkdown(report, decisions, { sources: [...sources.keys()] }));
 $('export-json').onclick = () => report && download('tieout-report.json', 'application/json', JSON.stringify({ ...report, decisions }, null, 2));

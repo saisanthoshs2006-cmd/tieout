@@ -19,6 +19,7 @@ flowchart LR
 | `documents.ts` | Validate files and split them into located passages |
 | `numbers.ts` | Turn written figures into comparable values with a unit and precision |
 | `claims.ts` | Pick out quotes and figures with their sentences |
+| `context.ts` | Word-list rules for subject, period, direction and negation |
 | `verify.ts` | Match claims to passages and explain the result |
 | `export.ts` | Markdown report |
 | `cli/blackboard.ts` | MCP client for the IRYS Blackboard server |
@@ -28,7 +29,9 @@ flowchart LR
 
 **Quotes.** Text is normalised, then searched for exactly. Otherwise passages sharing adjacent word pairs are searched with a sliding window and longest common subsequence. A similarity of 0.7 or higher is reported as altered, with the added and missing words.
 
-**Figures.** A figure matches on equal value, or when a more precise source value falls within the draft figure's rounding. Percentages never match plain counts. Context is the set of words shared with the source *sentence*. If another sentence reads closer but has a different number, TieOut says so.
+**Figures.** Each figure gets its own clause, so in "Chennai had 500 and Bengaluru had 800" the 500 belongs to Chennai. A figure is Found only when the value matches and none of these differ: capitalised names, common opposite groups, year/quarter/month, currency, unit, sign, rise or fall, negation, "only", limits such as "up to", and ranges. Any difference gives Check with the reason. A more precise source value that rounds to the draft figure is also Check.
+
+**Coverage.** Sentences with no quote or figure are listed as not examined.
 
 ## Privacy and security
 

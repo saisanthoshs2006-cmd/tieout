@@ -1,17 +1,15 @@
-# Demo script (under 3 minutes)
+# Two-minute demo
 
-Record the real app. Everything in the example is fictional, so say so.
+Record the real app. Say that the example is fictional.
 
 | Time | Show | Say |
 | --- | --- | --- |
-| 0:00-0:20 | The draft box | "An AI draft can look right and still change a number or drop a 'not'. Checking by hand means hunting through every source." |
-| 0:20-0:35 | Click Load fictional example | "TieOut lists every quote and figure and compares them with my own files. This example is made up to show the cases." |
-| 0:35-1:05 | Click the supplier quote | "This quote says traders should depend on one supplier. The source says they should not." |
-| 1:05-1:30 | Click 18%, then 62% | "18% exists in the source, but for something else. The closer sentence says 31%. 62% was rounded from 61.7%." |
-| 1:30-1:45 | Click ₹42 crore | "This figure is in no source." |
-| 1:45-2:05 | Upload a real public PDF | "PDF and Word files are read in the browser, with page numbers. Nothing is uploaded." |
-| 2:05-2:20 | Mark Needs fix, download report | "I record my decision and keep the report." |
-| 2:20-2:45 | Terminal with --blackboard, open the HTML graph | "The command line records the same run on IRYS's local Blackboard, so an agent can pick up the open questions." |
-| 2:45-2:55 | Limits in the README | "Found means it is in the source, not that it is true. It's open source under MIT." |
+| 0:00-0:15 | Draft box | "A draft can look right and still carry a wrong number or a missing 'not'." |
+| 0:15-0:30 | Load fictional example | "TieOut traces each quote and figure back to my own files. This example is made up." |
+| 0:30-0:55 | Click the supplier quote | "The draft says traders should depend on one supplier. The source says should not." |
+| 0:55-1:15 | Click 18% | "18% really is in the source, about something else. The closer sentence says 31%. A plain text search would have passed this." |
+| 1:15-1:30 | Coverage line | "It also says what it did not examine. Found means it is in the source, not that it is true." |
+| 1:30-1:45 | Download report | "Evidence, page or paragraph, my decision and the limits, in one file." |
+| 1:45-2:00 | Privacy badge, then terminal with --blackboard | "Files stay on the device, no AI in the matching, and the command line records the run on IRYS Blackboard." |
 
-Rehearse the PDF step with your chosen file first.
+If you have time, add one real public PDF, and rehearse with it first.

@@ -3,18 +3,25 @@ import { expect, test } from '@playwright/test';
 import { makePdf } from '../tests/pdf-fixture.js';
 
 let errors: string[];
+let outside: string[];
 test.beforeEach(async ({ page }) => {
   errors = [];
+  outside = [];
+  page.on('request', (r) => /^https?:/.test(r.url()) && new URL(r.url()).hostname !== 'localhost' && new URL(r.url()).hostname !== '127.0.0.1' && outside.push(r.url()));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
 });
-test.afterEach(() => expect(errors).toEqual([]));
+test.afterEach(() => {
+  expect(errors).toEqual([]);
+  expect(outside).toEqual([]);
+});
 
 test('example: results, source passage, review and export', async ({ page }) => {
   await page.getByRole('button', { name: 'Load fictional example' }).click();
   await expect(page.locator('#summary')).toContainText('3 found');
   await expect(page.locator('#summary')).toContainText('1 not found');
+  await expect(page.locator('#coverage')).toContainText('not examined');
   await page.locator('mark', { hasText: 'single supplier' }).click();
   await expect(page.locator('#passage')).toContainText('should not depend');
   await page.locator('#findings li', { hasText: 'single supplier' }).getByRole('button', { name: 'Needs fix' }).click();
