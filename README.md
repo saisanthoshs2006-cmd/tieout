@@ -2,6 +2,8 @@
 
 **Check every quote and figure in a draft against your own source files.**
 
+**Live app:** https://saisanthoshs2006-cmd.github.io/tieout/
+
 AI assistants and tired authors both change numbers, drop a "not" from a quote, or cite a figure that is nowhere in the source. TieOut lists each quote and figure in your draft, shows the passage it came from, and tells you which ones you still need to check.
 
 It runs in your browser or terminal. No account, no API key, no AI model, and your documents are not uploaded.
