@@ -108,3 +108,9 @@ describe('documents, coverage and report', () => {
     expect(md).not.toMatch(/(?<!\\)!\[/);
   });
 });
+
+describe('sentence boundaries', () => {
+  it('breaks before a figure but not after an abbreviation', () => {
+    expect(run('x', 'Fees rose. 70% paid. The fee was Rs. 500.').coverage.sentences).toBe(3);
+  });
+});

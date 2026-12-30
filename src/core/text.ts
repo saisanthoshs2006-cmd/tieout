@@ -35,7 +35,15 @@ export function splitSentences(text: string): { text: string; start: number }[] 
   let offset = 0;
   for (const line of text.split('\n')) {
     for (const s of segmenter.segment(line)) {
-      if (s.segment.trim()) out.push({ text: s.segment, start: offset + s.index });
+      // The segmenter does not break before a digit: "...have internet. 70% of ...". Abbreviations stay joined.
+      let from = 0;
+      for (const part of s.segment.split(/(?<=(?<!\b(?:rs|no|vs|approx|fig|cr|st|dr|mr))[.!?]["”']?\s+)(?=[\d₹$])/i)) {
+        const previous = out.at(-1);
+        // The segmenter itself breaks after "Rs. ", so put such pieces back together.
+        if (previous && previous.start >= offset && /\b(?:rs|no|vs|approx|fig|dr|mr)\.\s*$/i.test(previous.text)) previous.text += part;
+        else if (part.trim()) out.push({ text: part, start: offset + s.index + from });
+        from += part.length;
+      }
     }
     offset += line.length + 1;
   }
