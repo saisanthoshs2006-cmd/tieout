@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.blackboard/
+test-results/
+playwright-report/

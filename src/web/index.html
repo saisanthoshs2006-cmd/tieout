@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <title>TieOut: check quotes and figures against your sources</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <header>
+    <h1>TieOut</h1>
+    <p>Check every quote and figure in a draft against your own source files.</p>
+    <span class="badge">Runs in your browser. Nothing is uploaded.</span>
+  </header>
+  <main>
+    <section class="inputs">
+      <div class="card">
+        <h2><label for="draft">1. Draft to check</label></h2>
+        <textarea id="draft" placeholder="Paste the report, essay or AI answer here"></textarea>
+      </div>
+      <div class="card">
+        <h2>2. Source documents</h2>
+        <label class="drop" id="drop">
+          <input id="files" type="file" multiple accept=".txt,.md,.pdf,.docx" />
+          <span><strong>Choose files</strong> or drop them here</span>
+          <small>PDF, DOCX, TXT or Markdown, up to 20 MB each</small>
+        </label>
+        <ul id="sources"></ul>
+      </div>
+    </section>
+    <div class="actions">
+      <button id="run" class="primary">Check draft</button>
+      <button id="example">Load fictional example</button>
+      <button id="clear">Clear</button>
+      <span id="message" role="status" aria-live="polite"></span>
+    </div>
+    <section id="results" hidden>
+      <div id="summary" role="group" aria-label="Filter results"></div>
+      <p class="caveat">"Found" means the wording or figure is in a source. It does not mean the claim is true. Claims written without a quote or figure are not checked.</p>
+      <div class="columns">
+        <div class="card"><h2>Draft</h2><div id="marked"></div></div>
+        <div class="card"><h2>Claims</h2><ol id="findings"></ol></div>
+        <div class="card"><h2>Source passage</h2><div id="passage">Select a claim to see its source.</div></div>
+      </div>
+      <div class="actions">
+        <button id="export-md">Download report (.md)</button>
+        <button id="export-json">Download data (.json)</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
